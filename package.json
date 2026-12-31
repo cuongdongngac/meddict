@@ -20,6 +20,9 @@
     "icons": "node _tools/make-icons.mjs",
     "dev": "npm --prefix site run dev",
     "build": "npm --prefix site run build",
-    "preview": "npm --prefix site run preview"
+    "preview": "npm --prefix site run preview",
+    "cf:dev": "npm --prefix site run cf:dev",
+    "cf:deploy": "npm --prefix site run cf:deploy",
+    "cf:pages:preview": "npm --prefix site run cf:pages:preview"
   }
 }

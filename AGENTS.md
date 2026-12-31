@@ -169,3 +169,5 @@ npm run build-dict
 - **npm cache trong sandbox**: nếu `npm install` bị chặn ghi cache mặc định, thêm `--cache _work/.npm-cache`.
 - **Port binding trong sandbox**: `npm run dev` / `npm run preview` có thể báo `EACCES` trong môi trường sandbox — xác minh bằng `npm run check` + `npm run build` và kiểm tra đầu ra trong `site/.vitepress/dist/`.
 - **Deploy Vercel**: Import repo → đặt **Root Directory = `site`**, giữ Build Command `npm run build` (`site/vercel.json` đã khai báo `outputDirectory: .vitepress/dist` và header `no-cache` cho `/sw.js`).
+- **Deploy Cloudflare Pages**: Root directory = `site`, Build command `npm run build`, Build output directory `.vitepress/dist`; Node 20 lấy từ `site/.nvmrc`; header cache nằm trong `site/public/_headers` (VitePress copy vào gốc dist).
+- **Deploy Cloudflare Workers (Static Assets)**: cấu hình sẵn trong `site/wrangler.jsonc` (serve `.vitepress/dist`, `404-page`); chạy `npm run cf:deploy` sau khi đã `npx wrangler login` (wrangler đã có trong `site/package.json` devDependencies).

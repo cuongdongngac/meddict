@@ -1,0 +1,13 @@
+// Cloudflare Workers Static Assets deployment for the dictionary site.
+// Build first (`npm run build` inside site/), then deploy with `npm run cf:deploy`.
+// The build output also carries public/_headers, which Workers applies to the assets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mosby-med-dict",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./.vitepress/dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

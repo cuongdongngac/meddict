@@ -57,3 +57,30 @@ Bộ khung tái sử dụng để xây dựng nhanh web từ điển song ngữ 
 - `_tools/`: toàn bộ script chuyển đổi, dịch LLM, batch helper, kiểm định QA, tạo icon, xuất XML.
 - `site/`: ứng dụng VitePress (deploy trực tiếp lên Vercel với **Root Directory = `site`**).
 - `docs/`: các rule chi tiết về dịch thuật (`TRANSLATION_GUIDE.md`), giao diện (`NAVIGATION_RULE.md`) và PWA (`PWA_UPDATE_RULE.md`).
+
+## Deploy
+
+### Vercel
+
+Import repo, ??t **Root Directory = `site`**, Build Command `npm run build`, Output Directory `.vitepress/dist` (c th? b? tr?ng v `site/vercel.json` ? khai b?a s?n installCommand/buildCommand/outputDirectory). Header `no-cache` cho `/sw.js` ?? PWA t? c?p nh?t ng?m ? khai b?o trong `site/vercel.json`.
+
+### Cloudflare Pages
+
+T?o Pages project t? repo, ho?c `npx wrangler pages deploy site/.vitepress/dist` t? m?y local:
+
+- **Root directory**: `site`
+- **Build command**: `npm run build`
+- **Build output directory**: `.vitepress/dist`
+- Node version l?y t? `site/.nvmrc` (20).
+
+B? header cache ??ng vai tr? `vercel.json` tr�n Cloudflare ???c ??a v�o `site/public/_headers` (VitePress copy file n�y v�o g?c build output).
+
+### Cloudflare Workers (Static Assets)
+
+`site/wrangler.jsonc` ? c?u h�nh tr? ti?p th? m?c `.vitepress/dist` (k�m `404-page`). C�c l?nh:
+
+```bash
+npx wrangler login
+npm run cf:deploy        # deploy site/.vitepress/dist l�n Workers
+npm run cf:dev           # xem tr??c c?c b? ??a tr�n Workers runtime
+```

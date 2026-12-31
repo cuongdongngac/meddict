@@ -1,0 +1,31 @@
+# Cloudflare headers (works for both Cloudflare Pages and Workers Static Assets).
+# VitePress copies this file from site/public/ into the build output root.
+
+# Service worker must never be cached, otherwise silent PWA updates stall.
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+# Manifest needs the right content type on some CDNs.
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+
+# Dictionary payload: revalidate on every load so deploys propagate at once.
+/data/entries.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Immutable, content-hashed build assets.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Vendored KaTeX css/fonts are pinned per repo revision.
+/vendor/katex/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Dictionary illustrations (content-hashed filenames).
+/img/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/icons/*
+  Cache-Control: public, max-age=31536000, immutable
