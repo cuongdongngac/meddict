@@ -55,6 +55,9 @@ if (!checks.allowUntranslated) {
 }
 
 const VI_MARK = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]/;
+// Images live in per-language folders: /img/<sourceLang>/ for EN bodies, /img/<targetLang>/ for VI bodies
+const imgSrcPrefix = '/img/' + (cfg.sourceLang || 'en') + '/';
+const imgTgtPrefix = '/img/' + (cfg.targetLang || 'vi') + '/';
 const leakedPh = [];
 const katexErr = [];
 const dollarBlock = [];
@@ -62,6 +65,7 @@ const bareCmd = [];
 const loneDollarBad = [];
 const imgPlaceholders = [];
 const missingImgFiles = [];
+const wrongLangImg = [];
 const longViNoDiacritics = [];
 const unbalancedTags = [];
 
@@ -79,8 +83,14 @@ for (const e of entries) {
   const tc = t.replace(/\s+/g, '');
   if ([...tc.matchAll(/\$([^\d]|$)/g)].length) loneDollarBad.push(e.id);
 
-  // Verify every /img/... asset exists on disk
-  for (const m of h.matchAll(/src="(\/img\/[^"]+)"/g)) {
+  // Every /img/... asset must exist on disk and be scoped to the right language folder
+  for (const m of (e.en || '').matchAll(/src="(\/img\/[^"]+)"/g)) {
+    if (!m[1].startsWith(imgSrcPrefix)) wrongLangImg.push(`${e.id}:EN:${m[1]}`);
+    const fp = path.join(SITE_DIR, 'public', m[1].slice(1));
+    if (!fs.existsSync(fp)) missingImgFiles.push(`${e.id}:${m[1]}`);
+  }
+  for (const m of (e.viBody || '').matchAll(/src="(\/img\/[^"]+)"/g)) {
+    if (!m[1].startsWith(imgTgtPrefix)) wrongLangImg.push(`${e.id}:VI:${m[1]}`);
     const fp = path.join(SITE_DIR, 'public', m[1].slice(1));
     if (!fs.existsSync(fp)) missingImgFiles.push(`${e.id}:${m[1]}`);
   }
@@ -105,7 +115,12 @@ assert(!dollarBlock.length, 'unrendered $$ blocks: ' + dollarBlock.slice(0, 8).j
 assert(!bareCmd.length, 'bare LaTeX commands outside math: ' + bareCmd.slice(0, 8).join(','));
 assert(!loneDollarBad.length, 'non-currency lone $: ' + loneDollarBad.slice(0, 8).join(','));
 assert(!imgPlaceholders.length, 'Docling <!-- image --> placeholder leaked: ' + imgPlaceholders.slice(0, 8).join(','));
-assert(!missingImgFiles.length, 'missing image files in site/public/img/: ' + missingImgFiles.slice(0, 8).join(','));
+assert(!missingImgFiles.length, 'missing image files in site/public/img/<lang>/: ' + missingImgFiles.slice(0, 8).join(','));
+assert(
+  !wrongLangImg.length,
+  `image src outside its language folder (expected EN->${imgSrcPrefix}, VI->${imgTgtPrefix}): ` +
+    wrongLangImg.slice(0, 8).join(',')
+);
 assert(!longViNoDiacritics.length, 'long VI entries without diacritics: ' + longViNoDiacritics.slice(0, 8).join(','));
 assert(!unbalancedTags.length, 'unbalanced HTML tags: ' + unbalancedTags.slice(0, 8).join(','));
 
@@ -128,9 +143,17 @@ assert(
 // ---------- Group 2: Book-specific Regression Guards ----------
 // When building a real dictionary, add explicit assertions here for tricky entries
 // (e.g., complex formula, wide table, figure on both EN & VI, cross-reference link).
-// Example:
-//   const byHw = new Map(entries.map((e) => [e.hw.toLowerCase(), e]));
-//   assert(byHw.get('inflation')?.en.includes('class="xref"'), 'inflation xref broken');
+{
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const aaa = byId.get('m00062'); // abdominal aortic aneurysm (AAA) — has a figure on both sides
+  if (aaa) {
+    const figEn = (String(aaa.en).match(/<figure[\s>]/g) || []).length;
+    const figVi = (String(aaa.viBody).match(/<figure[\s>]/g) || []).length;
+    assert(figEn > 0 && figEn === figVi, `m00062 EN/VI figure count mismatch (${figEn}/${figVi})`);
+    assert(String(aaa.en).includes(`src="${imgSrcPrefix}`), 'm00062 EN figure not served from /img/en/');
+    assert(String(aaa.viBody).includes(`src="${imgTgtPrefix}`), 'm00062 VI figure not served from /img/vi/');
+  }
+}
 
 // ---------- Group 3: Search Behavior, Multi-Script Bands & i18n Parity ----------
 const srcLang = cfg.sourceLang || 'en';

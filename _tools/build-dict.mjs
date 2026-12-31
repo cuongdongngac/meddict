@@ -1,7 +1,9 @@
 // Stage 3: Build site/public/data/entries.json from data/bilingual.jsonl
 // - Pre-renders LaTeX ($...$, $$...$$) via KaTeX with Vietnamese \text{} support
 // - Converts Markdown (bold, italic, lists, GFM tables) via marked
-// - Copies local Docling images & extracts base64 data:image/* to site/public/img/
+// - Copies local Docling images & extracts base64 data:image/* into per-language folders
+//   site/public/img/<sourceLang>/ and site/public/img/<targetLang>/ (same asset cloned into
+//   both, so each language can later carry its own localized/Viet-hoa variant independently)
 // - Resolves cross-references: [[hw|label]], *term, See X, Xem X (against EN & VI headwords)
 // - Copies KaTeX CSS & woff2 fonts into site/public/vendor/katex/ for 100% offline PWA use
 // Usage: npm run build-dict
@@ -16,7 +18,7 @@ import { writeDictMeta } from './sync-config.mjs';
 
 const BI_PATH = path.join(DATA_DIR, 'bilingual.jsonl');
 const OUT_PATH = path.join(SITE_DIR, 'public', 'data', 'entries.json');
-const IMG_OUT_DIR = path.join(SITE_DIR, 'public', 'img');
+const IMG_ROOT_DIR = path.join(SITE_DIR, 'public', 'img');
 const VENDOR_KATEX_DIR = path.join(SITE_DIR, 'public', 'vendor', 'katex');
 
 let katex = null;
@@ -164,12 +166,43 @@ function renderFormula(latex, displayMode) {
   return html;
 }
 
-// ---------- 3. Image handling (local Docling files & base64 data URIs) ----------
-const copiedImgCache = new Map();
+// ---------- 3. Image handling (per-language folders: /img/<srcLang>/ + /img/<tgtLang>/) ----------
+const copiedImgCache = new Map(); // md src -> asset file name shared by both language folders
+let imageLangFolderNamesCache = ['en', 'vi'];
 
-function resolveImageAsset(src, cfg) {
+function imageLangFolderNames(cfg) {
+  const src = String(cfg.sourceLang || 'en');
+  const tgt = String(cfg.targetLang || 'vi');
+  return [...new Set([src, tgt])];
+}
+
+function langDirFor(cfg, side) {
+  return side === 'tgt' ? String(cfg.targetLang || 'vi') : String(cfg.sourceLang || 'en');
+}
+
+function legacyRootImage(name) {
+  const p = path.join(IMG_ROOT_DIR, name);
+  return fs.existsSync(p) && fs.statSync(p).isFile() ? p : null;
+}
+
+// Clone one asset into EVERY language folder (and the legacy /img/ root is NOT used anymore).
+function publishImageAsset(outName, write) {
+  let written = false;
+  for (const lang of imageLangFolderNamesCache) {
+    const dir = path.join(IMG_ROOT_DIR, lang);
+    fs.mkdirSync(dir, { recursive: true });
+    const outFile = path.join(dir, outName);
+    if (fs.existsSync(outFile)) continue;
+    write(outFile);
+    written = true;
+  }
+  return written;
+}
+
+function resolveImageAsset(src, cfg, langDirName) {
   const trimmed = String(src || '').trim();
   if (!trimmed) return null;
+  const langWeb = (n) => `/img/${langDirName}/${n}`;
 
   // Case A: base64 embedded data URI from Docling
   const dataMatch = trimmed.match(/^data:image\/([a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
@@ -179,23 +212,43 @@ function resolveImageAsset(src, cfg) {
     const buf = Buffer.from(dataMatch[2].replace(/\s+/g, ''), 'base64');
     const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12);
     const outName = `fig-${hash}.${ext}`;
-    const outFile = path.join(IMG_OUT_DIR, outName);
-    if (!fs.existsSync(outFile)) {
-      fs.mkdirSync(IMG_OUT_DIR, { recursive: true });
-      fs.writeFileSync(outFile, buf);
-      stats.imagesBase64++;
-    }
-    return '/img/' + outName;
+    if (publishImageAsset(outName, (f) => fs.writeFileSync(f, buf))) stats.imagesBase64++;
+    return langWeb(outName);
   }
 
-  // Case B: already pointing to /img/...
+  // Case B: already pointing to /img/... (bare legacy form, or a per-language path)
   if (trimmed.startsWith('/img/')) {
-    const existing = path.join(SITE_DIR, 'public', trimmed.slice(1));
-    if (fs.existsSync(existing)) return trimmed;
+    const langSegs = imageLangFolderNamesCache.map((l) => l + '/');
+    let name = trimmed.slice('/img/'.length);
+    for (const seg of langSegs) {
+      if (name.startsWith(seg)) {
+        name = name.slice(seg.length);
+        break;
+      }
+    }
+    name = path.basename(name);
+    let haveOrigin = legacyRootImage(name);
+    if (!haveOrigin) {
+      for (const lang of imageLangFolderNamesCache) {
+        const p = path.join(IMG_ROOT_DIR, lang, name);
+        if (fs.existsSync(p)) {
+          haveOrigin = p;
+          break;
+        }
+      }
+    }
+    if (!haveOrigin) {
+      stats.imagesMissing++;
+      if (missingImageSamples.length < 15) missingImageSamples.push(currentId + ' :: ' + trimmed);
+      return null;
+    }
+    publishImageAsset(name, (f) => fs.copyFileSync(haveOrigin, f));
+    return langWeb(name);
   }
 
   // Case C: local path relative to markdownFile dir, imagesDir, or repo root
-  if (copiedImgCache.has(trimmed)) return copiedImgCache.get(trimmed);
+  const cacheKey = langDirName + '::' + trimmed;
+  if (copiedImgCache.has(cacheKey)) return langWeb(copiedImgCache.get(cacheKey));
   const mdDir = path.dirname(resolveRoot(cfg.source?.markdownFile || 'source/sample.md'));
   const imgDir = resolveRoot(cfg.source?.imagesDir || 'source/images');
   const candidates = [
@@ -214,15 +267,23 @@ function resolveImageAsset(src, cfg) {
   const base = path.basename(found, ext).replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fig';
   const hash = crypto.createHash('sha1').update(fs.readFileSync(found)).digest('hex').slice(0, 8);
   const outName = `${base}-${hash}${ext}`;
-  const outFile = path.join(IMG_OUT_DIR, outName);
-  fs.mkdirSync(IMG_OUT_DIR, { recursive: true });
-  if (!fs.existsSync(outFile)) {
-    fs.copyFileSync(found, outFile);
-    stats.imagesCopied++;
+  if (publishImageAsset(outName, (f) => fs.copyFileSync(found, f))) stats.imagesCopied++;
+  copiedImgCache.set(cacheKey, outName);
+  return langWeb(outName);
+}
+
+// Remove leftover flat files from the old single-folder layout (site/public/img/*.webp...).
+function purgeLegacyRootImages() {
+  let removed = 0;
+  if (!fs.existsSync(IMG_ROOT_DIR)) return removed;
+  for (const f of fs.readdirSync(IMG_ROOT_DIR)) {
+    const p = path.join(IMG_ROOT_DIR, f);
+    if (fs.statSync(p).isFile()) {
+      fs.unlinkSync(p);
+      removed++;
+    }
   }
-  const webPath = '/img/' + outName;
-  copiedImgCache.set(trimmed, webPath);
-  return webPath;
+  return removed;
 }
 
 function makeFigureHtml(webPath, alt) {
@@ -240,7 +301,8 @@ function makeFigureHtml(webPath, alt) {
 const WORD_FULL = "[\\p{L}\\p{N}][\\p{L}\\p{N}'\\-.,()/]*";
 const STAR_REF_RE = new RegExp('(?<![*\\w])\\*((?:' + WORD_FULL + ')(?:\\s+' + WORD_FULL + '){0,5})', 'gu');
 
-function renderMarkdownSide(md, idx, cfg) {
+function renderMarkdownSide(md, idx, cfg, side = 'src') {
+  const langDirName = langDirFor(cfg, side);
   if (!md || !md.trim()) return '';
   const slots = [];
   const putSlot = (html) => {
@@ -276,7 +338,7 @@ function renderMarkdownSide(md, idx, cfg) {
   // 5. Extract Markdown images ![alt](src) -> figure placeholder
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+(?:\s+"[^"]*")?)\)/g, (m, alt, rawSrc) => {
     const src = rawSrc.replace(/\s+"[^"]*"$/, '').trim();
-    const webPath = resolveImageAsset(src, cfg);
+    const webPath = resolveImageAsset(src, cfg, langDirName);
     if (!webPath) return '';
     return '\n\n' + putSlot(makeFigureHtml(webPath, alt)) + '\n\n';
   });
@@ -383,6 +445,7 @@ async function main() {
   }
 
   stats.entries = records.length;
+  imageLangFolderNamesCache = imageLangFolderNames(cfg);
   const idx = buildIndex(records);
   const out = [];
 
@@ -391,8 +454,8 @@ async function main() {
     if (r.status === 'translated' && r.viMd) stats.translated++;
     else stats.untranslated++;
 
-    const enHtml = renderMarkdownSide(r.enMd, idx, cfg);
-    const viHtml = renderMarkdownSide(r.viMd, idx, cfg);
+    const enHtml = renderMarkdownSide(r.enMd, idx, cfg, 'src');
+    const viHtml = renderMarkdownSide(r.viMd, idx, cfg, 'tgt');
 
     const enPlain = enHtml.replace(/<[^>]+>/g, '').trim();
     const viPlain = viHtml.replace(/<[^>]+>/g, '').trim();
@@ -412,6 +475,7 @@ async function main() {
   }
 
   copyKatexAssets();
+  const purgedLegacyImgs = purgeLegacyRootImages();
   fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
   fs.writeFileSync(
     OUT_PATH,
@@ -436,7 +500,7 @@ async function main() {
     `formulas: total=${stats.formulasTotal} rendered=${stats.formulasRendered} katexErrors=${stats.katexErrors}`
   );
   console.log(
-    `images: copied=${stats.imagesCopied} base64=${stats.imagesBase64} missing=${stats.imagesMissing}`
+    `images: copied=${stats.imagesCopied} base64=${stats.imagesBase64} missing=${stats.imagesMissing} folders=${imageLangFolderNamesCache.join('+')} legacyRootPurged=${purgedLegacyImgs}`
   );
   console.log(
     `health: missingViTerm=${stats.missingViTerm} emptyEN=${stats.emptyEN} emptyVI=${stats.emptyVI} longViNoMarks=${longViNoMarks.length}`
