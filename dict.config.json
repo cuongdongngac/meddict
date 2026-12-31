@@ -1,0 +1,66 @@
+{
+  "slug": "mosby-med",
+  "domain": "Medicine",
+  "domainVi": "Y khoa",
+  "sourceLang": "en",
+  "sourceLangLabel": "EN",
+  "sourceLangNameVi": "tiếng Anh",
+  "sourceLangNameEn": "English",
+  "sourceAlphabet": "auto",
+  "targetLang": "vi",
+  "targetLangLabel": "VI",
+  "targetAlphabet": "auto",
+  "letterBandMode": "auto",
+  "titleVi": "Từ điển Y khoa Mosby (Song ngữ Anh–Việt)",
+  "titleSrc": "Mosby's Medical Dictionary",
+  "shortTitleVi": "Từ điển Y khoa Mosby",
+  "shortTitleSrc": "Mosby's Medical Dictionary",
+  "pwaShortName": "Y khoa Mosby",
+  "descriptionVi": "Tra cứu thuật ngữ y khoa song ngữ Anh–Việt từ Mosby's Medical Dictionary, hoạt động ngoại tuyến.",
+  "descriptionSrc": "Bilingual English–Vietnamese Mosby's Medical Dictionary, works offline.",
+  "iconBadge": "YK",
+  "brandColor": "#0d7a5f",
+  "brandColorDark": "#09614b",
+  "brandColorDeep": "#064938",
+  "brandColorSoft": "#e3f5ef",
+  "softBg": "#f0faf6",
+  "source": {
+    "markdownFile": "source/19312093-Mosbys Medical Dictionary E Book Mosby-git.ir.md",
+    "imagesDir": "source/output_19312093-Mosbys Medical Dictionary E Book Mosby-git.ir/images",
+    "entryMode": "epub-elsevier-def-term",
+    "headingLevels": [
+      2,
+      3
+    ],
+    "stripPageHeaders": true,
+    "mergeHyphenatedLines": true,
+    "ignoreLinePatterns": [],
+    "seeKeywords": [
+      "See also",
+      "See",
+      "Compare"
+    ]
+  },
+  "translation": {
+    "provider": "agent-batch",
+    "model": "agent",
+    "batchSize": 25,
+    "concurrency": 1,
+    "temperature": 0.1,
+    "styleNote": "Dịch chuẩn thuật ngữ Y khoa học thuật tiếng Việt (ưu tiên quy chuẩn Bộ Y tế / Từ điển Y học Việt Nam / giáo trình ĐH Y Hà Nội & ĐH Y Dược TP.HCM). Giữ nguyên ký hiệu hóa học, công thức, đơn vị đo lường, tên riêng Latin/vi sinh vật/hội chứng (khi cần giải thích kèm tên Việt), và tên tổ chức quốc tế. Dùng cú pháp [[english headword|nhãn tiếng Việt]] cho tham chiếu chéo See/See also. Giữ nguyên đường dẫn ảnh WebP trong ![alt](src) và dịch phần alt sang tiếng Việt. Tuyệt đối không dịch máy word-by-word."
+  },
+  "samples": {
+    "searchPhVi": "Gõ tiếng Việt không dấu, vd: phinh dong mach chu…",
+    "searchPhSrc": "Type medical term, e.g. aneurysm…",
+    "exampleSrcTitle": "abdominal aortic aneurysm (AAA)",
+    "exampleViTitle": "Phình động mạch chủ bụng",
+    "exampleSrcHtml": "<p><strong>AAA,</strong> <strong>3.</strong> abbreviation for <strong>abdominal aortic aneurysm.</strong></p>",
+    "exampleViHtml": "<p><strong>Phình động mạch chủ bụng</strong> (<em>abdominal aortic aneurysm</em>, AAA). Tình trạng giãn bất thường thành động mạch chủ đoạn bụng.</p>"
+  },
+  "checks": {
+    "minEntries": 50,
+    "minKatexEntries": 0,
+    "requireImages": false,
+    "allowUntranslated": true
+  }
+}
