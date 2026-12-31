@@ -30,6 +30,7 @@ const countSrc = DICT_META.count > 0 ? DICT_META.count.toLocaleString('en-US') +
     </ul>
     <h2>Đọc mục từ</h2>
     <p>Mỗi mục từ hiện một ngôn ngữ. Bấm nút <strong>+{{ srcLabel }}/+{{ tgtLabel }}</strong> (hoặc nhấp đúp vào mục từ) để mở ngôn ngữ thứ hai ngay bên dưới. Các tham chiếu gạch chân trong bài bấm là nhảy tới mục từ đó.</p>
+    <p>Nút loa cạnh thuật ngữ tiếng Anh đọc phát âm bằng đúng giọng đọc sẵn trên thiết bị của bạn (không cần tải tệp âm thanh). Nút chỉ hiện với thuật ngữ thuần tiếng Anh; tiền tố, hậu tố, ký hiệu và viết tắt có số/ký tự đặc biệt không kèm nút loa.</p>
     <p>Ví dụ:</p>
     <Parallel
       :enTitle="s.exampleSrcTitle || s.exampleEnTitle || 'inflation'"
@@ -58,6 +59,7 @@ const countSrc = DICT_META.count > 0 ? DICT_META.count.toLocaleString('en-US') +
     </ul>
     <h2>Reading an entry</h2>
     <p>Each entry shows one language. Click the <strong>+{{ srcLabel }}/+{{ tgtLabel }}</strong> button (or double-click the entry) to open the second language right below. Underlined cross-references jump to their entries.</p>
+    <p>The speaker icon next to the English term pronounces it using the speech voice built into your device (no audio files are downloaded). The button appears only for pure-English terms; prefixes, suffixes, symbols and abbreviations with digits or special characters have no speaker button.</p>
     <p>Example:</p>
     <Parallel
       :enTitle="s.exampleSrcTitle || s.exampleEnTitle || 'inflation'"

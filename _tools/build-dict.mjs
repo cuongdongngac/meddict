@@ -62,6 +62,7 @@ const stats = {
   emptyEN: 0,
   emptyVI: 0,
   missingViTerm: 0,
+  say: 0,
 };
 const katexErrorSamples = [];
 const missingImageSamples = [];
@@ -435,6 +436,35 @@ function copyKatexAssets() {
 
 const VI_MARK = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]/;
 
+// ---------- 5. Speakable headword text (Web Speech API, MP3-free) ----------
+// Precomputed at build time so the browser only calls speechSynthesis.speak() once per click.
+// Only pure-English headwords/phrases get a speaker button (letters, spaces, hyphens, apostrophes);
+// prefixes/suffixes, symbols, digits and mixed-script abbreviations are skipped.
+const SPEAKABLE_WORD = "[A-Za-z][A-Za-z'’\\-]*";
+export const SPEAKABLE_RE = new RegExp(`^${SPEAKABLE_WORD}(?: ${SPEAKABLE_WORD})*$`);
+
+export function buildSay(hw) {
+  let s = String(hw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\s*\([^)]*\)/g, ''); // drop "(AAA)" style acronym/variant parentheses
+  s = s.split(',')[0]; // keep the first comma variant ("acrosomal cap, acrosomal head cap")
+  s = s.replace(/[,;:]+$/g, '').replace(/\s+/g, ' ').trim();
+  // Spell letter-by-letter acronyms that cannot be spoken as a word (AA, MRI, TNM),
+  // while pronounceable acronyms (AIDS, LASIK) stay whole.
+  s = s
+    .split(' ')
+    .map((w) =>
+      /^[A-Z]{2,}$/.test(w) && (!/[AEIOU]/.test(w) || !/[BCDFGHJKLMNPQRSTVWXYZ]/.test(w))
+        ? w.split('').join(' ')
+        : w
+    )
+    .join(' ');
+  if (s.length < 2 || s.length > 96) return '';
+  if (!SPEAKABLE_RE.test(s)) return '';
+  if (!/[A-Za-z]{2}/.test(s.replace(/[\s'’\-]/g, ''))) return '';
+  return s;
+}
+
 async function main() {
   await loadDeps();
   const cfg = loadConfig();
@@ -464,14 +494,19 @@ async function main() {
     if (!r.vi || !String(r.vi).trim()) stats.missingViTerm++;
     if (viPlain.length > 150 && !VI_MARK.test(viPlain)) longViNoMarks.push(currentId);
 
-    out.push({
+    const sayText = buildSay(r.hw);
+    if (sayText) stats.say++;
+
+    const entry = {
       id: r.id,
       hw: r.hw,
       vi: r.vi || '',
       en: enHtml,
       viBody: viHtml,
       fig: /dict-fig/.test(enHtml + viHtml) ? 1 : 0,
-    });
+    };
+    if (sayText) entry.say = sayText;
+    out.push(entry);
   }
 
   copyKatexAssets();
@@ -501,6 +536,9 @@ async function main() {
   );
   console.log(
     `images: copied=${stats.imagesCopied} base64=${stats.imagesBase64} missing=${stats.imagesMissing} folders=${imageLangFolderNamesCache.join('+')} legacyRootPurged=${purgedLegacyImgs}`
+  );
+  console.log(
+    `speech: say=${stats.say}/${stats.entries} (pure-English headwords with speaker button)`
   );
   console.log(
     `health: missingViTerm=${stats.missingViTerm} emptyEN=${stats.emptyEN} emptyVI=${stats.emptyVI} longViNoMarks=${longViNoMarks.length}`

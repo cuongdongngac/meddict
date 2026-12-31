@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig, DATA_DIR, SITE_DIR } from './lib/config.mjs';
 import { readJsonl } from './lib/jsonl.mjs';
+import { SPEAKABLE_RE, buildSay } from './build-dict.mjs';
 import { search, byLetter, lettersFor, highlight, fold } from '../site/.vitepress/theme/lib/dictSearch.mjs';
 import { STRINGS } from '../site/.vitepress/theme/lib/i18n.mjs';
 
@@ -125,6 +126,20 @@ assert(!longViNoDiacritics.length, 'long VI entries without diacritics: ' + long
 assert(!unbalancedTags.length, 'unbalanced HTML tags: ' + unbalancedTags.slice(0, 8).join(','));
 
 const katexEntries = entries.filter((e) => /<span class="katex"/.test((e.en || '') + (e.viBody || '')));
+
+// ---------- Group 1b: Web Speech `say` field (pure-English headwords only) ----------
+const sayEntries = entries.filter((e) => e.say);
+assert(
+  sayEntries.length >= Math.floor(entries.length * 0.9),
+  `too few speakable entries: ${sayEntries.length}/${entries.length}`
+);
+const badSay = [];
+for (const e of entries) {
+  const expected = buildSay(e.hw);
+  if ((e.say || '') !== expected) badSay.push(`${e.id}:"${e.say || ''}"!=="${expected}"`);
+  if (e.say && !SPEAKABLE_RE.test(e.say)) badSay.push(`${e.id}:non-speakable "${e.say}"`);
+}
+assert(!badSay.length, 'say field inconsistent with headword speech rule: ' + badSay.slice(0, 8).join(', '));
 if (checks.minKatexEntries > 0) {
   assert(
     katexEntries.length >= checks.minKatexEntries,
@@ -152,6 +167,10 @@ assert(
     assert(figEn > 0 && figEn === figVi, `m00062 EN/VI figure count mismatch (${figEn}/${figVi})`);
     assert(String(aaa.en).includes(`src="${imgSrcPrefix}`), 'm00062 EN figure not served from /img/en/');
     assert(String(aaa.viBody).includes(`src="${imgTgtPrefix}`), 'm00062 VI figure not served from /img/vi/');
+  }
+  const aaaSay = byId.get('m00062');
+  if (aaaSay) {
+    assert(aaaSay.say === 'abdominal aortic aneurysm', `m00062 say unexpected: "${aaaSay.say}"`);
   }
 }
 
@@ -199,5 +218,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `PASS entries=${entries.length} katex=${katexEntries.length} figures=${figEntries.length} groups=3/3`
+  `PASS entries=${entries.length} katex=${katexEntries.length} figures=${figEntries.length} say=${sayEntries.length} groups=3/3`
 );

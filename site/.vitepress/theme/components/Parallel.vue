@@ -3,6 +3,7 @@ import { ref, computed, onUnmounted } from 'vue';
 import { DICT_META } from '../lib/dictMeta.mjs';
 import { useBilingualMode, useI18n } from '../lib/bilingual.mjs';
 import { detectSpecialties } from '../lib/contextSpec.mjs';
+import { isSpeechSupported, speakTerm, stopSpeech } from '../lib/tts.mjs';
 
 const INTERACTIVE = 'a, button, input, select, textarea, summary, code, pre, .parallel-toggle, .audio-btn';
 
@@ -17,16 +18,18 @@ const { mode } = useBilingualMode();
 const { t } = useI18n();
 const showSecond = ref(false);
 const isPlaying = ref(false);
-let activeAudio = null;
 
 const srcLabel = DICT_META.sourceLangLabel || String(DICT_META.sourceLang || 'EN').toUpperCase();
 const tgtLabel = DICT_META.targetLangLabel || 'VI';
+const srcLang = DICT_META.sourceLang || 'en';
 
 const srcHtml = computed(() => props.entry ? props.entry.en : props.en);
 const viHtml = computed(() => props.entry ? props.entry.viBody : props.vi);
 const hw = computed(() => props.entry ? props.entry.hw : props.enTitle);
 const viTerm = computed(() => props.entry ? (props.entry.vi || props.entry.hw) : props.viTitle);
-const audioSrc = computed(() => (props.entry && props.entry.audio) ? props.entry.audio : '');
+const sayText = computed(() => (props.entry && props.entry.say) ? props.entry.say : (props.enTitle || ''));
+const speechSupported = computed(() => isSpeechSupported());
+const canSpeak = computed(() => Boolean(sayText.value) && speechSupported.value);
 const primaryIsVi = computed(() => mode.value === 'vi');
 const secondLang = computed(() => primaryIsVi.value ? srcLabel : tgtLabel);
 const btnLabel = computed(() => (showSecond.value ? '− ' : '+ ') + secondLang.value);
@@ -39,38 +42,23 @@ function onDblClick(e) {
 }
 
 function stopAudio() {
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio = null;
-  }
+  stopSpeech();
   isPlaying.value = false;
 }
 
 function playAudio() {
-  if (!audioSrc.value || typeof Audio === 'undefined') return;
-  stopAudio();
-  const audio = new Audio(audioSrc.value);
-  activeAudio = audio;
+  if (!canSpeak.value) return;
+  if (isPlaying.value) {
+    stopAudio();
+    return;
+  }
   isPlaying.value = true;
-  audio.addEventListener('ended', () => {
-    if (activeAudio === audio) {
-      isPlaying.value = false;
-      activeAudio = null;
-    }
+  const ok = speakTerm(sayText.value, {
+    lang: srcLang,
+    onEnd: () => { isPlaying.value = false; },
+    onError: () => { isPlaying.value = false; },
   });
-  audio.addEventListener('error', () => {
-    if (activeAudio === audio) {
-      isPlaying.value = false;
-      activeAudio = null;
-    }
-  });
-  audio.play().catch(() => {
-    if (activeAudio === audio) {
-      isPlaying.value = false;
-      activeAudio = null;
-    }
-  });
+  if (!ok) isPlaying.value = false;
 }
 
 onUnmounted(stopAudio);
@@ -85,7 +73,7 @@ onUnmounted(stopAudio);
     <header class="parallel-head">
       <h2 class="parallel-term">
         <span>{{ primaryIsVi ? viTerm : hw }}</span>
-        <button v-if="!primaryIsVi && audioSrc" type="button" class="audio-btn"
+        <button v-if="!primaryIsVi && canSpeak" type="button" class="audio-btn"
           :class="{ playing: isPlaying }" @click.stop="playAudio"
           :title="t.pronounceEn" :aria-label="t.pronounceEn + ': ' + hw">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -97,7 +85,7 @@ onUnmounted(stopAudio);
       </h2>
       <span class="parallel-alt">
         <span>{{ primaryIsVi ? hw : viTerm }}</span>
-        <button v-if="primaryIsVi && audioSrc" type="button" class="audio-btn audio-btn-sm"
+        <button v-if="primaryIsVi && canSpeak" type="button" class="audio-btn audio-btn-sm"
           :class="{ playing: isPlaying }" @click.stop="playAudio"
           :title="t.pronounceEn" :aria-label="t.pronounceEn + ': ' + hw">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
